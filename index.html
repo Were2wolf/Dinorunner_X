@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>Dino Runner X</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  background: linear-gradient(#ffb347,#ffcc33,#87ceeb);
+  font-family: Arial, sans-serif;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  height:100vh;
+  overflow:hidden;
+}
+canvas{
+  background: linear-gradient(#c2b280,#a68b5b);
+  border-radius:16px;
+  box-shadow:0 30px 90px rgba(0,0,0,.7);
+}
+.menu{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;
+  justify-content:center;align-items:center;
+  background:rgba(0,0,0,.65);
+  color:white;z-index:10
+}
+.menu button{
+  padding:14px 32px;margin:10px;
+  border:none;border-radius:999px;
+  font-size:18px;font-weight:bold;
+  background:linear-gradient(135deg,#ff4d4d,#ff0000);
+  color:white;cursor:pointer
+}
+.credit{
+  position:fixed;bottom:20px;left:20px;
+  font-size:24px;font-weight:900;
+  color:#ff0000;
+  text-shadow:0 0 15px #ff0000,0 0 30px #ff4d4d;
+  z-index:20
+}
+</style>
+</head>
+<body>
+
+<div class="credit">By: WERE2WOLF(amirreza)</div>
+
+<div class="menu" id="startMenu">
+  <h1>DINO RUNNER X</h1>
+  <button onclick="startGame()">START</button>
+  <button onclick="showHelp()">HOW TO PLAY</button>
+</div>
+  <div class="menu" id="helpMenu" style="display:none">
+  <h1>HOW TO PLAY</h1>
+
+  <div style="max-width:300px; text-align:left; font-size:14px; line-height:1.6; margin-top:15px;">
+    <p>Use LEFT and RIGHT arrow keys to change lanes.</p>
+    <p>Press SPACE or UP arrow to jump.</p>
+    <p>Avoid red blocks.</p>
+    <p>Collect gold coins.</p>
+    <p>The game gets faster over time.</p>
+  </div>
+
+  <button onclick="closeHelp()">BACK</button>
+</div>
+<div class="menu" id="gameOverMenu" style="display:none">
+  <h1>GAME OVER</h1>
+  <button onclick="restartGame()">RESTART</button>
+</div>
+<canvas id="game" width="360" height="600"></canvas>
+
+<audio id="jump" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_7a0c5a2b59.mp3"></audio>
+<audio id="coin" src="https://cdn.pixabay.com/download/audio/2022/03/10/audio_5e7a3d8b91.mp3"></audio>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+const lanes = [90,180,270];
+let lane = 1;
+let speed = 5;
+let score = 0;
+let coins = 0;
+let running = false;
+
+const player = { y:480, vy:0, jumping:false };
+let obstacles = [];
+let coinArr = [];
+
+function startGame(){
+  document.getElementById('startMenu').style.display='none';
+  running = true;
+}
+
+function restartGame(){
+  obstacles = [];
+  coinArr = [];
+  score = 0;
+  coins = 0;
+  speed = 5;
+  player.y = 480;
+  player.vy = 0;
+  player.jumping = false;
+  lane = 1;
+  running = true;
+  document.getElementById('gameOverMenu').style.display='none';
+}
+
+function showHelp(){
+  document.getElementById('startMenu').style.display='none';
+  document.getElementById('helpMenu').style.display='flex';
+}
+
+function closeHelp(){
+  document.getElementById('helpMenu').style.display='none';
+  document.getElementById('startMenu').style.display='flex';
+}
+
+setInterval(()=>{
+  if(!running) return;
+  obstacles.push({ lane:Math.floor(Math.random()*3), y:-60 });
+  if(Math.random()<0.6) coinArr.push({ lane:Math.floor(Math.random()*3), y:-60 });
+},900);
+
+function update(){
+  if(!running) return;
+
+  player.y += player.vy;
+  player.vy += 0.8;
+  if(player.y >= 480){ player.y=480; player.vy=0; player.jumping=false }
+
+  obstacles.forEach(o=>o.y+=speed);
+  coinArr.forEach(c=>c.y+=speed);
+
+  obstacles.forEach(o=>{
+    if(o.lane===lane && Math.abs(o.y-player.y)<30){
+      running=false;
+      document.getElementById('gameOverMenu').style.display='flex';
+    }
+  });
+
+  coinArr = coinArr.filter(c=>{
+    if(c.lane===lane && Math.abs(c.y-player.y)<30){ coins++; return false }
+    return c.y<650
+  });
+
+  obstacles = obstacles.filter(o=>o.y<650);
+
+  score++;
+  speed += 0.003;
+}
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  ctx.fillStyle='#00cc66';
+  ctx.fillRect(lanes[lane]-20,player.y,40,40);
+
+  ctx.fillStyle='#ff0000';
+  obstacles.forEach(o=>ctx.fillRect(lanes[o.lane]-20,o.y,40,40));
+
+  ctx.fillStyle='gold';
+  coinArr.forEach(c=>{ ctx.beginPath(); ctx.arc(lanes[c.lane],c.y,10,0,Math.PI*2); ctx.fill(); });
+
+  ctx.fillStyle='black';
+  ctx.font='16px Arial';
+  ctx.fillText('Score: '+score,10,20);
+  ctx.fillText('Coins: '+coins,10,40);
+}
+
+function loop(){ update(); draw(); requestAnimationFrame(loop) }
+loop();
+
+window.addEventListener('keydown',e=>{
+  if(!running) return;
+  if(e.key==='ArrowLeft' && lane>0) lane--;
+  if(e.key==='ArrowRight' && lane<2) lane++;
+  if((e.key===' '||e.key==='ArrowUp') && !player.jumping){ player.vy=-15; player.jumping=true; }
+});
+</script>
+</body>
+</html>
